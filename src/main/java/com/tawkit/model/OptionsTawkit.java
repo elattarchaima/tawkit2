@@ -45,7 +45,7 @@ public class OptionsTawkit {
     private boolean horlogeEcranNoir = true;
 
     // ----- Adhkar après la prière -----
-    private boolean adhkarActifs = true;
+    private boolean adhkarActifs = false;
     private int dureeAdhkar = 5;               // minutes
 
     // ----- Alerte sonore à l'heure de l'adhan -----
@@ -81,7 +81,6 @@ public class OptionsTawkit {
         o.heureJoumoua = heure(m.get("joumoua.heure"));
         o.afficherChourouk = bool(m, "chourouk.afficher", o.afficherChourouk);
         o.horlogeEcranNoir = bool(m, "priere.horlogeEcranNoir", o.horlogeEcranNoir);
-        o.adhkarActifs = bool(m, "adhkar.actifs", o.adhkarActifs);
         o.dureeAdhkar = entier(m, "adhkar.duree", o.dureeAdhkar, 1, 30);
         o.sonActif = bool(m, "son.actif", o.sonActif);
         o.fichierSon = m.getOrDefault("son.fichier", "");
