@@ -88,7 +88,6 @@ public class AdminController extends JPanel {
         liste.add(rubrique("admin.18", "اللغة", "btnLangue", "pt.langue", LangueController::new));
         liste.add(rubrique("admin.05", "مواقيت الصلاة", "btnHoraires", "pt.horaires", HorairesController::new));
         liste.add(rubrique("admin.06", "ضبط الأذان والإقامة", "btnAdhan", "pt.adhan", AdhanController::new));
-        liste.add(rubrique("admin.07", "ضبط إخفاء الشاشة", "btnEcranPriere", "pt.ecranpriere", EcranPriereController::new));
         liste.add(rubrique("admin.08", "موقع المسجد", "btnMosquee", "pt.mosquee", MosqueeController::new));
         liste.add(rubrique("admin.09", "إعلانات المسجد", "btnMessages", "pt.messages", MessagesController::new));
         liste.add(rubrique("admin.10", "خلفية الشاشة", "btnPersonnalisation", "pt.personnalisation", PersonnalisationController::new));

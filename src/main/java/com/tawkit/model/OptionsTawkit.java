@@ -40,7 +40,7 @@ public class OptionsTawkit {
     private boolean afficherChourouk = true;
 
     // ----- Écran pendant la prière -----
-    private ModePriere modePriere = ModePriere.INVOCATION;
+    private ModePriere modePriere = ModePriere.AUCUN;
     private int[] dureePriere = {10, 10, 10, 10, 10};   // minutes, à partir de l'iqama
     private boolean horlogeEcranNoir = true;
 
@@ -82,11 +82,6 @@ public class OptionsTawkit {
         }
         o.heureJoumoua = heure(m.get("joumoua.heure"));
         o.afficherChourouk = bool(m, "chourouk.afficher", o.afficherChourouk);
-        try {
-            o.modePriere = ModePriere.valueOf(m.getOrDefault("priere.mode", o.modePriere.name()));
-        } catch (IllegalArgumentException ignored) {
-            // valeur inconnue : on garde le mode par défaut
-        }
         o.horlogeEcranNoir = bool(m, "priere.horlogeEcranNoir", o.horlogeEcranNoir);
         o.adhkarActifs = bool(m, "adhkar.actifs", o.adhkarActifs);
         o.dureeAdhkar = entier(m, "adhkar.duree", o.dureeAdhkar, 1, 30);
