@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.ZoneId;
+import com.tawkit.util.Villes;
 import org.junit.jupiter.api.Test;
 
 /** Localisation : lecture des réponses des services, ville la plus proche, fuseau horaire. */
@@ -39,5 +40,21 @@ class LocalisationTest {
         assertFalse(Localisation.fuseauDifferent("UTC", ZoneId.of("UTC")));
         assertTrue(Localisation.fuseauDifferent("Asia/Tokyo", ZoneId.of("UTC")));
         assertFalse(Localisation.fuseauDifferent("", ZoneId.of("UTC")));
+    }
+
+    @Test
+    void seulesLesCoordonneesDuMarocSontRetenues() {
+        assertTrue(Villes.auMaroc(35.2517, -3.9372)); // Al Hoceima
+        assertTrue(Villes.auMaroc(23.6848, -15.9580)); // Dakhla
+        assertFalse(Villes.auMaroc(48.85, 2.35)); // Paris
+        assertNull(Localisation.villeLaPlusProche(48.85, 2.35));
+    }
+
+    @Test
+    void reponseIpEstMarqueeCommeEstimation() {
+        Localisation.Position p = Localisation.lireReponse(
+                "{\"city\":\"Al Hoceima\",\"latitude\":35.2517,\"longitude\":-3.9372,"
+                + "\"timezone\":\"Africa/Casablanca\"}");
+        assertTrue(p.estimationIp());
     }
 }

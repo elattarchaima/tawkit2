@@ -104,7 +104,7 @@ public final class HorairesInternet {
             if (lieu == null) {
                 return 0;
             }
-            CalculPrieres.Methode methode = CalculPrieres.Methode.depuis(o.getMethodeCalcul());
+            CalculPrieres.Methode methode = CalculPrieres.Methode.MAROC;
             ZoneId zone = ZoneId.systemDefault();
             LocalDate debut = LocalDate.now(zone);
             LocalDate fin = debut.plusDays(jours - 1L);
@@ -112,7 +112,7 @@ public final class HorairesInternet {
             // 1) Télécharger les mois concernés
             Map<LocalDate, PrayerSchedule> api = new HashMap<>();
             for (YearMonth m = YearMonth.from(debut); !m.isAfter(YearMonth.from(fin)); m = m.plusMonths(1)) {
-                String json = telechargement.lire(adresse(m, lieu, methode, o.isAsrHanafi(), zone));
+                String json = telechargement.lire(adresse(m, lieu, methode, false, zone));
                 for (PrayerSchedule s : lireReponse(json)) {
                     api.put(s.getDate(), s);
                 }
@@ -125,7 +125,7 @@ public final class HorairesInternet {
                     throw new IllegalArgumentException("jour absent de la réponse : " + j);
                 }
                 PrayerSchedule calcule = CalculPrieres.calculer(j, lieu.latitude(), lieu.longitude(), zone,
-                        methode, o.isAsrHanafi());
+                        methode, false);
                 if (!coherent(s, calcule)) {
                     throw new IllegalArgumentException("horaires trop différents du calcul le " + j);
                 }

@@ -13,6 +13,8 @@ public class OptionsTawkit {
 
     /** Les 5 prières, dans l'ordre (indices utilisés dans les tableaux ci-dessous). */
     public static final String[] CLES_PRIERES = {"fajr", "dohr", "asr", "maghrib", "icha"};
+    public static final String METHODE_MAROC = "MAROC";
+    public static final boolean ASR_STANDARD = false;
 
     /** Ce que l'écran affiche pendant la prière. */
     public enum ModePriere {
@@ -61,8 +63,6 @@ public class OptionsTawkit {
     private String calculVille = "";           // vide : la ville de la mosquée
     private String latitude = "";              // vide : coordonnées de la ville
     private String longitude = "";
-    private String methodeCalcul = "MAROC";
-    private boolean asrHanafi = false;
 
     // ----- Bandeau des messages -----
     private boolean bandeauDefilant = false;
@@ -103,8 +103,9 @@ public class OptionsTawkit {
         o.calculVille = m.getOrDefault("calcul.ville", "");
         o.latitude = m.getOrDefault("calcul.latitude", "");
         o.longitude = m.getOrDefault("calcul.longitude", "");
-        o.methodeCalcul = m.getOrDefault("calcul.methode", o.methodeCalcul);
-        o.asrHanafi = bool(m, "calcul.asrHanafi", o.asrHanafi);
+        // Le contexte marocain impose toujours la méthode des Habous et le calcul Asr Standard.
+        // Les anciennes valeurs SQLite sont volontairement ignorées.
+        // Réglages imposés pour tous les utilisateurs du Maroc.
         o.bandeauDefilant = bool(m, "bandeau.defilant", o.bandeauDefilant);
         return o;
     }
@@ -141,8 +142,8 @@ public class OptionsTawkit {
         m.put("calcul.ville", calculVille == null ? "" : calculVille);
         m.put("calcul.latitude", latitude == null ? "" : latitude);
         m.put("calcul.longitude", longitude == null ? "" : longitude);
-        m.put("calcul.methode", methodeCalcul);
-        m.put("calcul.asrHanafi", String.valueOf(asrHanafi));
+        m.put("calcul.methode", METHODE_MAROC);
+        m.put("calcul.asrHanafi", String.valueOf(ASR_STANDARD));
         m.put("bandeau.defilant", String.valueOf(bandeauDefilant));
         return m;
     }
@@ -242,10 +243,10 @@ public class OptionsTawkit {
     public void setLatitude(String v) { latitude = v == null ? "" : v.trim(); }
     public String getLongitude() { return longitude; }
     public void setLongitude(String v) { longitude = v == null ? "" : v.trim(); }
-    public String getMethodeCalcul() { return methodeCalcul; }
-    public void setMethodeCalcul(String v) { methodeCalcul = v == null || v.isBlank() ? "MAROC" : v; }
-    public boolean isAsrHanafi() { return asrHanafi; }
-    public void setAsrHanafi(boolean v) { asrHanafi = v; }
+    public String getMethodeCalcul() { return METHODE_MAROC; }
+    public void setMethodeCalcul(String v) { /* Conservé pour compatibilité SQLite : valeur imposée. */ }
+    public boolean isAsrHanafi() { return ASR_STANDARD; }
+    public void setAsrHanafi(boolean v) { /* Conservé pour compatibilité SQLite : valeur imposée. */ }
     public boolean isBandeauDefilant() { return bandeauDefilant; }
     public void setBandeauDefilant(boolean v) { bandeauDefilant = v; }
 }

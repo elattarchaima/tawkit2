@@ -95,14 +95,19 @@ class HorairesEffectifsTest {
         o.setFichierSonFajr("fajr.mp3");
         r = OptionsTawkit.depuis(o.versMap());
         assertEquals("Rabat", r.getCalculVille());
-        assertEquals("EGYPTE", r.getMethodeCalcul());
-        assertTrue(r.isAsrHanafi());
+        assertEquals("MAROC", r.getMethodeCalcul());
+        assertFalse(r.isAsrHanafi());
         assertEquals(35, r.getVolume());
         assertTrue(!r.isSonPriere(0) && r.isSonPriere(1));
         assertEquals("fajr.mp3", r.getFichierSonFajr());
         assertTrue(new OptionsTawkit().isCalculAuto(), "calcul automatique activé par défaut");
         OptionsTawkit d = OptionsTawkit.depuis(Map.of("iqama.fajr", "abc", "priere.mode", "INCONNU"));
         assertEquals(10, d.getIqama(0), "valeur invalide : valeur par défaut");
+        OptionsTawkit anciennes = OptionsTawkit.depuis(Map.of(
+                "calcul.methode", "EGYPTE",
+                "calcul.asrHanafi", "true"));
+        assertEquals("MAROC", anciennes.getMethodeCalcul());
+        assertFalse(anciennes.isAsrHanafi());
         assertEquals(OptionsTawkit.ModePriere.INVOCATION, d.getModePriere());
     }
 }

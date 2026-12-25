@@ -21,7 +21,6 @@ import com.tawkit.dao.OptionsDAO;
 import com.tawkit.model.OptionsTawkit;
 import com.tawkit.service.HorairesAutomatiques;
 import com.tawkit.service.HorairesInternet;
-import com.tawkit.util.CalculPrieres;
 import com.tawkit.util.Villes;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
@@ -68,8 +67,6 @@ public class HorairesController extends OutilsPage.Colonne {
     private final OutilsPage.Champ latVilleField = new OutilsPage.Champ("ex. 34.21", 8);
     private final OutilsPage.Champ lonVilleField = new OutilsPage.Champ("ex. -4.01", 8);
     private final JTextArea villeMessage = OutilsPage.message();
-    private final JComboBox<String> methodeCombo = new JComboBox<>();
-    private final JComboBox<String> asrCombo = new JComboBox<>();
     private final JTextArea calculMessage = OutilsPage.message();
     private YearMonth moisAffiche = YearMonth.now();
 
@@ -259,17 +256,9 @@ public class HorairesController extends OutilsPage.Colonne {
         longitudeField.setName("longitudeField");
         remplirVilles();
         villeCombo.setMaximumRowCount(16);
-        for (CalculPrieres.Methode m : CalculPrieres.Methode.values()) {
-            methodeCombo.addItem(I18n.t("calc." + m.name()));
-        }
-        asrCombo.addItem(I18n.t("hc.asrStandard"));
-        asrCombo.addItem(I18n.t("hc.asrHanafi"));
-
         autoCheck.setSelected(o.isCalculAuto());
         internetCheck.setSelected(o.isHorairesInternet());
         localisationCheck.setSelected(o.isLocalisationAuto());
-        methodeCombo.setSelectedIndex(CalculPrieres.Methode.depuis(o.getMethodeCalcul()).ordinal());
-        asrCombo.setSelectedIndex(o.isAsrHanafi() ? 1 : 0);
         // Ville : celle choisie, sinon la ville de la mosquée (si elle est dans la liste)
         com.tawkit.model.Mosque mosquee = new MosqueDAO().find();
         Villes.Ville ville = Villes.chercher(!o.getCalculVille().isBlank() ? o.getCalculVille()
@@ -305,8 +294,6 @@ public class HorairesController extends OutilsPage.Colonne {
         ajouter(OutilsPage.ligne(etiquette("hc.ville"), villeCombo));
         ajouter(OutilsPage.ligne(etiquette("hc.latitude"), latitudeField,
                 OutilsPage.texte(I18n.t("hc.longitude")), longitudeField));
-        ajouter(OutilsPage.ligne(etiquette("hc.methode"), methodeCombo));
-        ajouter(OutilsPage.ligne(etiquette("hc.asr"), asrCombo));
         JButton calculer = OutilsPage.boutonVert(I18n.t("hc.calculer"), e -> onCalculer());
         calculer.setName("btnCalculer");
         ajouter(OutilsPage.ligne(calculer));
@@ -316,8 +303,8 @@ public class HorairesController extends OutilsPage.Colonne {
     }
 
     /**
-     * Bouton « Détecter ma position » : la position est cherchée sur Internet (en arrière-plan),
-     * la ville la plus proche devient le lieu de calcul, puis le tableau et l'écran sont mis à jour.
+     * Bouton « Détecter ma position » : Windows est prioritaire, l'IP sert d'estimation,
+     * puis l'utilisateur confirme la ville marocaine avant toute modification.
      */
     private void onDetecterPosition() {
         OutilsPage.succes(localisationMessage, I18n.t("loc.enCours"));
@@ -326,7 +313,21 @@ public class HorairesController extends OutilsPage.Colonne {
                 OutilsPage.erreur(localisationMessage, I18n.t("loc.introuvable"));
                 return;
             }
-            String texte = I18n.t("loc.ok", r.villeRetenue().isBlank() ? r.position().ville() : r.villeRetenue(),
+            String ville = r.villeRetenue();
+            String question = I18n.t("loc.confirmer", ville);
+            if (r.position().estimationIp()) {
+                question += "\n" + I18n.t("loc.estimation");
+            }
+            if (!OutilsPage.confirmer(this, question)) {
+                OutilsPage.succes(localisationMessage, I18n.t("loc.annulee", ville));
+                return;
+            }
+            String appliquee = com.tawkit.service.Localisation.appliquer(r.position());
+            if (appliquee.isBlank()) {
+                OutilsPage.erreur(localisationMessage, I18n.t("loc.introuvable"));
+                return;
+            }
+            String texte = I18n.t("loc.ok", ville,
                     String.format(java.util.Locale.ROOT, "%.4f", r.position().latitude()),
                     String.format(java.util.Locale.ROOT, "%.4f", r.position().longitude()));
             if (r.fuseauDifferent()) {
@@ -406,7 +407,7 @@ public class HorairesController extends OutilsPage.Colonne {
             OutilsPage.erreur(villeMessage, I18n.t("hv.coordonnees"));
             return;
         }
-        if (lat < -90 || lat > 90 || lon < -180 || lon > 180) {
+        if (!Villes.auMaroc(lat, lon)) {
             OutilsPage.erreur(villeMessage, I18n.t("hv.coordonnees"));
             return;
         }
@@ -443,20 +444,28 @@ public class HorairesController extends OutilsPage.Colonne {
         o.setCalculAuto(autoCheck.isSelected());
         o.setHorairesInternet(internetCheck.isSelected());
         o.setLocalisationAuto(localisationCheck.isSelected());
-        o.setMethodeCalcul(CalculPrieres.Methode.values()[Math.max(0, methodeCombo.getSelectedIndex())].name());
-        o.setAsrHanafi(asrCombo.getSelectedIndex() == 1);
         Object choix = villeCombo.getSelectedItem();
         if (choix instanceof Villes.Ville v) {
             o.setCalculVille(v.nom());
-            // coordonnées de la ville : pas besoin de les garder à part
-            boolean memes = latitudeField.getText().trim().equals(String.valueOf(v.latitude()))
-                    && longitudeField.getText().trim().equals(String.valueOf(v.longitude()));
-            o.setLatitude(memes ? "" : latitudeField.getText());
-            o.setLongitude(memes ? "" : longitudeField.getText());
+            o.setLatitude("");
+            o.setLongitude("");
+            latitudeField.setText(String.valueOf(v.latitude()));
+            longitudeField.setText(String.valueOf(v.longitude()));
         } else {
-            o.setCalculVille("");
-            o.setLatitude(latitudeField.getText());
-            o.setLongitude(longitudeField.getText());
+            try {
+                double lat = Double.parseDouble(latitudeField.getText().trim().replace(',', '.'));
+                double lon = Double.parseDouble(longitudeField.getText().trim().replace(',', '.'));
+                if (!Villes.auMaroc(lat, lon)) {
+                    OutilsPage.erreur(calculMessage, I18n.t("hv.coordonnees"));
+                    return;
+                }
+                o.setCalculVille("");
+                o.setLatitude(String.valueOf(lat));
+                o.setLongitude(String.valueOf(lon));
+            } catch (NumberFormatException e) {
+                OutilsPage.erreur(calculMessage, I18n.t("hv.coordonnees"));
+                return;
+            }
         }
         if (!o.isCalculAuto()) {
             optionsDAO.enregistrer(o.versMap());

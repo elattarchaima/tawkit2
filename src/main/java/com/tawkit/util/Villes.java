@@ -130,6 +130,12 @@ public final class Villes {
         return l;
     }
 
+    /** Limite les détections et coordonnées personnalisées à l'étendue du territoire marocain. */
+    public static boolean auMaroc(double latitude, double longitude) {
+        return latitude >= 21.0 && latitude <= 36.5
+                && longitude >= -17.5 && longitude <= -0.5;
+    }
+
     /** Nom arabe d'une ville (ville ajoutée ou connue), sinon le nom tel quel. */
     public static String nomArabe(String nom) {
         Ville v = chercher(nom);

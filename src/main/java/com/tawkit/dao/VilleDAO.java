@@ -30,6 +30,9 @@ public class VilleDAO {
 
     /** Ajoute une ville ; false si l'enregistrement échoue (nom déjà pris, valeurs hors limites). */
     public boolean ajouter(String nom, String nomArabe, double latitude, double longitude) {
+        if (nom == null || nom.trim().length() < 2 || !Villes.auMaroc(latitude, longitude)) {
+            return false;
+        }
         String sql = "INSERT INTO ville (nom, nom_ar, latitude, longitude) VALUES (?, ?, ?, ?)";
         try (Connection conn = DatabaseConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {

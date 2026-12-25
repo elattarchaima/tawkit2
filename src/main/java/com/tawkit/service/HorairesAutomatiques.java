@@ -72,7 +72,7 @@ public final class HorairesAutomatiques {
                 return 0;
             }
             PrayerDAO dao = new PrayerDAO();
-            CalculPrieres.Methode methode = CalculPrieres.Methode.depuis(o.getMethodeCalcul());
+            CalculPrieres.Methode methode = CalculPrieres.Methode.MAROC;
             ZoneId zone = ZoneId.systemDefault();
             LocalDate jour = LocalDate.now(zone);
             int ajoutes = 0;
@@ -87,7 +87,7 @@ public final class HorairesAutomatiques {
                     }
                 }
                 PrayerSchedule calcule = CalculPrieres.calculer(jour, lieu.latitude(), lieu.longitude(), zone,
-                        methode, o.isAsrHanafi());
+                        methode, false);
                 if (existant != null) {
                     // Mise à jour sur place : le jour n'est jamais supprimé avant d'avoir ses nouveaux horaires
                     calcule.setId(existant.getId());

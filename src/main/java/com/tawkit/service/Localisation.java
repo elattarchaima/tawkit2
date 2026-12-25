@@ -17,20 +17,21 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import javax.swing.SwingUtilities;
 
 /**
  * Détection de la position de l'ordinateur (ville, latitude, longitude, fuseau horaire)
- * à partir de son adresse Internet (IP), pour calculer les horaires au bon endroit.
+ * à partir du service de localisation de Windows, puis éventuellement de l'adresse Internet (IP).
  *
  * Fonctionnement :
- *  1. on demande la position à un service en ligne (ipwho.is, sinon ipapi.co) ;
- *  2. on cherche la ville du Maroc fournie (ou ajoutée) la plus proche, à moins de 30 km ;
- *  3. on enregistre cette ville comme lieu de calcul (et comme ville de la mosquée),
- *     puis les horaires calculés sont refaits pour les 62 jours à venir.
- * Sans Internet, rien ne change : on garde la ville choisie.
+ *  1. on demande d'abord la position au service Windows, avec autorisation gérée par Windows ;
+ *  2. sans position Windows, on tente les services IP uniquement comme estimation ;
+ *  3. seule une position située au Maroc et proche d'une ville connue est retenue ;
+ *  4. l'appelant confirme la ville avant son application.
+ * Sans position utilisable, rien ne change : on garde la ville choisie.
  *
  * La date et l'heure, elles, viennent toujours de l'horloge de l'ordinateur ; on signale
  * seulement si le fuseau horaire de la position ne correspond pas à celui de l'ordinateur.
@@ -38,7 +39,13 @@ import javax.swing.SwingUtilities;
 public final class Localisation {
 
     /** Position trouvée : nom de ville, coordonnées et fuseau horaire (ex. « Africa/Casablanca »). */
-    public record Position(String ville, double latitude, double longitude, String fuseau) {
+    public record Position(String ville, double latitude, double longitude, String fuseau, String source) {
+        public Position(String ville, double latitude, double longitude, String fuseau) {
+            this(ville, latitude, longitude, fuseau, "IP");
+        }
+        public boolean estimationIp() {
+            return "IP".equals(source);
+        }
     }
 
     /** Résultat d'une détection, pour l'affichage. */
@@ -75,7 +82,7 @@ public final class Localisation {
         Thread fil = new Thread(() -> {
             Resultat r;
             try {
-                r = detecterEtAppliquer();
+                r = detecterSansAppliquer();
             } finally {
                 EN_COURS.set(false);
             }
@@ -94,16 +101,42 @@ public final class Localisation {
         if (p == null) {
             return Resultat.introuvable();
         }
+        Villes.Ville proche = villeLaPlusProche(p.latitude(), p.longitude());
+        if (proche == null) {
+            return Resultat.introuvable();
+        }
         String villeRetenue = appliquer(p);
         return new Resultat(true, p, villeRetenue, fuseauDifferent(p.fuseau(), ZoneId.systemDefault()));
     }
 
-    /** Demande la position aux services en ligne ; null s'il n'y a pas de connexion. */
+    /** Détecte sans modifier les options ni les horaires ; utilisée aussi avant une confirmation. */
+    public static Resultat detecterSansAppliquer() {
+        Position p = detecter();
+        if (p == null) {
+            return Resultat.introuvable();
+        }
+        Villes.Ville proche = villeLaPlusProche(p.latitude(), p.longitude());
+        if (proche == null) {
+            return Resultat.introuvable();
+        }
+        return new Resultat(true, p, proche.nom(),
+                fuseauDifferent(p.fuseau(), ZoneId.systemDefault()));
+    }
+
+    /** Windows en premier, puis les services IP comme estimation, sans modifier les réglages. */
     public static Position detecter() {
+        Position windows = detecterWindows();
+        if (windows != null && Villes.auMaroc(windows.latitude(), windows.longitude())) {
+            Villes.Ville proche = villeLaPlusProche(windows.latitude(), windows.longitude());
+            if (proche != null) {
+                return new Position(proche.nom(), windows.latitude(), windows.longitude(), "", "WINDOWS");
+            }
+        }
         for (String service : SERVICES) {
             try {
                 Position p = lireReponse(telechargement.lire(service));
-                if (p != null) {
+                if (p != null && Villes.auMaroc(p.latitude(), p.longitude())
+                        && villeLaPlusProche(p.latitude(), p.longitude()) != null) {
                     return p;
                 }
             } catch (IOException | RuntimeException e) {
@@ -111,6 +144,45 @@ public final class Localisation {
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 return null;
+            }
+        }
+        return null;
+    }
+
+    /** Utilise le service Windows System.Device.Location ; aucune valeur n'est envoyée à un tiers. */
+    static Position detecterWindows() {
+        if (!System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("windows")) {
+            return null;
+        }
+        String script = "Add-Type -AssemblyName System.Device; "
+                + "$w=New-Object System.Device.Location.GeoCoordinateWatcher "
+                + "([System.Device.Location.GeoPositionAccuracy]::High); "
+                + "$started=$w.TryStart($true,10000); "
+                + "if($started -and $w.Status -eq 'Ready' -and $w.Position.Location.IsUnknown -eq $false){"
+                + "$p=$w.Position.Location; @{latitude=$p.Latitude;longitude=$p.Longitude}|ConvertTo-Json -Compress"
+                + "}else{@{latitude=$null;longitude=$null}|ConvertTo-Json -Compress}; "
+                + "if($w){$w.Stop()}";
+        try {
+            Process processus = new ProcessBuilder(
+                    "powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
+                    "-Command", script)
+                    .redirectErrorStream(true)
+                    .start();
+            if (!processus.waitFor(15, TimeUnit.SECONDS)) {
+                processus.destroy();
+                return null;
+            }
+            String sortie = new String(processus.getInputStream().readAllBytes(), StandardCharsets.UTF_8).trim();
+            Map<String, Object> r = Json.objet(Json.lire(sortie));
+            Object lat = r.get("latitude");
+            Object lon = r.get("longitude");
+            if (lat instanceof Number nLat && lon instanceof Number nLon) {
+                return new Position("", nLat.doubleValue(), nLon.doubleValue(),
+                        ZoneId.systemDefault().getId(), "WINDOWS");
+            }
+        } catch (IOException | InterruptedException | RuntimeException e) {
+            if (e instanceof InterruptedException) {
+                Thread.currentThread().interrupt();
             }
         }
         return null;
@@ -133,7 +205,7 @@ public final class Localisation {
         String idFuseau = fuseau instanceof Map<?, ?> m ? String.valueOf(m.get("id"))
                 : fuseau == null ? "" : String.valueOf(fuseau);
         String ville = r.get("city") == null ? "" : String.valueOf(r.get("city"));
-        return new Position(ville, lat, lon, idFuseau);
+        return new Position(ville, lat, lon, idFuseau, "IP");
     }
 
     /**
@@ -141,22 +213,17 @@ public final class Localisation {
      *
      * @return le nom de la ville retenue (ville de la liste la plus proche, ou nom donné par le service)
      */
-    static String appliquer(Position p) {
+    public static String appliquer(Position p) {
         Villes.Ville proche = villeLaPlusProche(p.latitude(), p.longitude());
+        if (proche == null || !Villes.auMaroc(p.latitude(), p.longitude())) {
+            return "";
+        }
         OptionsDAO optionsDAO = new OptionsDAO();
         OptionsTawkit o = OptionsTawkit.depuis(optionsDAO.lireTout());
-        String nom;
-        if (proche != null) {
-            nom = proche.nom();                       // ville connue : ses coordonnées servent au calcul
-            o.setCalculVille(proche.nom());
-            o.setLatitude("");
-            o.setLongitude("");
-        } else {
-            nom = p.ville().isBlank() ? "" : p.ville();
-            o.setCalculVille("");                     // ville inconnue : on garde les coordonnées exactes
-            o.setLatitude(String.valueOf(p.latitude()));
-            o.setLongitude(String.valueOf(p.longitude()));
-        }
+        String nom = proche.nom();
+        o.setCalculVille(nom);
+        o.setLatitude("");
+        o.setLongitude("");
         optionsDAO.enregistrer(o.versMap());
 
         Mosque mosque = new MosqueDAO().find();
