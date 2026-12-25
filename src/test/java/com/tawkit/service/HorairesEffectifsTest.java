@@ -92,6 +92,7 @@ class HorairesEffectifsTest {
         o.setAsrHanafi(true);
         o.setVolume(35);
         o.setSonPriere(0, false);
+        o.setSonPriere(1, true);
         o.setFichierSonFajr("fajr.mp3");
         r = OptionsTawkit.depuis(o.versMap());
         assertEquals("Rabat", r.getCalculVille());

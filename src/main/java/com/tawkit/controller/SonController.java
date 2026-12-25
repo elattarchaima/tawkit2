@@ -65,6 +65,8 @@ public class SonController extends OutilsPage.Colonne {
             prieres[i].setSelected(o.isSonPriere(i));
             cases[i + 1] = prieres[i];
         }
+        syncPrieres(prieres, actifCheck.isSelected(), false);
+        actifCheck.addActionListener(e -> syncPrieres(prieres, actifCheck.isSelected(), actifCheck.isSelected()));
         ajouter(OutilsPage.ligne(cases));
         ajouter(OutilsPage.separateur());
         general.ajouterA(this, I18n.t("sa.general"));
@@ -81,6 +83,20 @@ public class SonController extends OutilsPage.Colonne {
         tester.setName("btnTesterAdhan");
         ajouter(OutilsPage.ligne(enregistrer, tester));
         ajouter(messageLabel);
+    }
+
+    static void syncPrieres(JCheckBox[] prieres, boolean actif, boolean cocherToutes) {
+        for (JCheckBox priere : prieres) {
+            if (priere == null) {
+                continue;
+            }
+            priere.setEnabled(actif);
+            if (cocherToutes) {
+                priere.setSelected(true);
+            } else if (!actif) {
+                priere.setSelected(false);
+            }
+        }
     }
 
     private boolean onEnregistrer() {

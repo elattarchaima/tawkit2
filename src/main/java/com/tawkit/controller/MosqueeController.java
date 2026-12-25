@@ -1,16 +1,15 @@
 package com.tawkit.controller;
 
 import com.tawkit.dao.MosqueDAO;
-import com.tawkit.dao.OptionsDAO;
 import com.tawkit.dao.SettingsDAO;
 import com.tawkit.exception.ValidationException;
 import com.tawkit.model.DisplaySettings;
 import com.tawkit.model.Mosque;
-import com.tawkit.model.OptionsTawkit;
-import com.tawkit.service.HorairesAutomatiques;
+import com.tawkit.service.VilleService;
 import com.tawkit.util.I18n;
 import com.tawkit.util.Villes;
-import java.util.Map;
+import com.tawkit.service.VilleService;
+import java.beans.PropertyChangeListener;
 import javax.swing.JCheckBox;
 import javax.swing.JLabel;
 import javax.swing.JTextArea;
@@ -26,11 +25,17 @@ public class MosqueeController extends OutilsPage.Colonne {
     private final JTextArea messageLabel = OutilsPage.message();
     private final MosqueDAO mosqueDAO = new MosqueDAO();
     private final SettingsDAO settingsDAO = new SettingsDAO();
-    private final OptionsDAO optionsDAO = new OptionsDAO();
     private Mosque mosque;
+    private final PropertyChangeListener villeSynchronisee = evenement -> {
+        if (VilleService.PROPRIETE_VILLE.equals(evenement.getPropertyName())
+                || VilleService.PROPRIETE_VILLES.equals(evenement.getPropertyName())) {
+            rafraichirVille();
+        }
+    };
 
     public MosqueeController() {
         super(8);
+        VilleService.ajouterEcouteur(villeSynchronisee);
         nomField.setName("nomField");
         villeField.setName("villeField");
         ajouter(OutilsPage.titre(I18n.t("mosquee.01")));
@@ -96,19 +101,26 @@ public class MosqueeController extends OutilsPage.Colonne {
      * et les horaires calculés sont refaits tout de suite (les jours saisis à la main restent).
      */
     private void suivreVille(String ville) {
-        Villes.Ville v = Villes.chercher(ville);
+        Villes.Ville v = VilleService.changerVille(ville, true);
         if (v == null) {
-            return;   // ville inconnue : on garde le lieu de calcul actuel
+            return;
         }
-        Map<String, String> options = optionsDAO.lireTout();
-        OptionsTawkit o = OptionsTawkit.depuis(options);
-        o.setCalculVille(v.nom());
-        o.setLatitude("");
-        o.setLongitude("");
-        optionsDAO.enregistrer(o.versMap());
-        HorairesAutomatiques.recalculer(62);
+        Navigation.rafraichirDisplay();
         // Puis les horaires de l'API pour la nouvelle ville, si Internet marche
         com.tawkit.service.HorairesInternet.actualiserEnArrierePlan(62, n -> Navigation.rafraichirDisplay());
+    }
+
+    private void rafraichirVille() {
+        String selection = OutilsPage.ville(villeField);
+        if (selection.isBlank()) {
+            selection = VilleService.villeActuelle();
+        }
+        villeField.removeAllItems();
+        villeField.addItem("");
+        for (Villes.Ville ville : Villes.toutes()) {
+            villeField.addItem(ville);
+        }
+        OutilsPage.choisirVille(villeField, selection);
     }
 
     private void valider() throws ValidationException {

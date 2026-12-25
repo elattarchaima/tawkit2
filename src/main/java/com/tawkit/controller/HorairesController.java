@@ -14,13 +14,16 @@ import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.Locale;
+import java.beans.PropertyChangeListener;
 import java.util.function.Function;
 import java.util.regex.Pattern;
 import com.tawkit.dao.MosqueDAO;
 import com.tawkit.dao.OptionsDAO;
 import com.tawkit.model.OptionsTawkit;
+import com.tawkit.model.Mosque;
 import com.tawkit.service.HorairesAutomatiques;
 import com.tawkit.service.HorairesInternet;
+import com.tawkit.service.VilleService;
 import com.tawkit.util.Villes;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
@@ -66,9 +69,24 @@ public class HorairesController extends OutilsPage.Colonne {
     private final JTextArea villeMessage = OutilsPage.message();
     private final JTextArea calculMessage = OutilsPage.message();
     private YearMonth moisAffiche = YearMonth.now();
+    private final PropertyChangeListener villeSynchronisee = evenement -> {
+        if (VilleService.PROPRIETE_VILLE.equals(evenement.getPropertyName())
+                || VilleService.PROPRIETE_VILLES.equals(evenement.getPropertyName())) {
+            remplirVilles();
+            if (VilleService.PROPRIETE_VILLE.equals(evenement.getPropertyName())) {
+                Villes.Ville ville = Villes.chercher(String.valueOf(evenement.getNewValue()));
+                if (ville != null) {
+                    villeCombo.setSelectedItem(ville);
+                    latitudeField.setText(String.valueOf(ville.latitude()));
+                    longitudeField.setText(String.valueOf(ville.longitude()));
+                }
+            }
+        }
+    };
 
     public HorairesController() {
         super(12);
+        VilleService.ajouterEcouteur(villeSynchronisee);
         table = new Tableau<>(I18n.t("h.vide"),
                 new String[] {I18n.t("horaires.01"), I18n.t("horaires.02"), I18n.t("horaires.03"), I18n.t("horaires.04"),
                         I18n.t("horaires.05"), I18n.t("horaires.06"), I18n.t("horaires.07"), I18n.t("horaires.14")},
@@ -364,6 +382,7 @@ public class HorairesController extends OutilsPage.Colonne {
             OutilsPage.erreur(villeMessage, I18n.t("hv.echec"));
             return;
         }
+        VilleService.notifierListesVilles();
         remplirVilles();
         villeCombo.setSelectedItem(Villes.chercher(nom));   // choisie pour le calcul : il reste à cliquer « Enregistrer et calculer »
         nomVilleField.setText("");
@@ -383,6 +402,7 @@ public class HorairesController extends OutilsPage.Colonne {
             return;
         }
         new com.tawkit.dao.VilleDAO().supprimer(v.nom());
+        VilleService.notifierListesVilles();
         remplirVilles();
         villeCombo.setSelectedIndex(0);
         OutilsPage.succes(villeMessage, I18n.t("hv.supprimee", v.nom()));
@@ -425,9 +445,22 @@ public class HorairesController extends OutilsPage.Colonne {
             return;
         }
         optionsDAO.enregistrer(o.versMap());
-        int jours = HorairesAutomatiques.recalculer(62);
+        int jours;
+        if (choix instanceof Villes.Ville v) {
+            VilleService.changerVille(v.nom(), true);
+            jours = VilleService.derniersJoursRecalculés();
+        } else {
+            Mosque mosque = new MosqueDAO().find();
+            if (mosque != null) {
+                mosque.setLatitude(Double.parseDouble(o.getLatitude().replace(',', '.')));
+                mosque.setLongitude(Double.parseDouble(o.getLongitude().replace(',', '.')));
+                new MosqueDAO().update(mosque);
+            }
+            jours = HorairesAutomatiques.recalculer(62);
+        }
         moisAffiche = YearMonth.now();
         afficherMois();
+        Navigation.rafraichirDisplay();
         OutilsPage.succes(calculMessage, I18n.t("hc.ok", jours));
         if (o.isHorairesInternet()) {
             // Ensuite, en arrière-plan : les horaires de l'API remplacent le calcul si Internet marche

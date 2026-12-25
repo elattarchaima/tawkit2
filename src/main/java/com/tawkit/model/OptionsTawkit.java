@@ -40,7 +40,7 @@ public class OptionsTawkit {
     private boolean afficherChourouk = true;
 
     // ----- Écran pendant la prière -----
-    private ModePriere modePriere = ModePriere.AUCUN;
+    private ModePriere modePriere = ModePriere.INVOCATION;
     private int[] dureePriere = {10, 10, 10, 10, 10};   // minutes, à partir de l'iqama
     private boolean horlogeEcranNoir = true;
 
@@ -53,7 +53,7 @@ public class OptionsTawkit {
     private String fichierSon = "";
     private String fichierSonFajr = "";        // adhan du Fajr (facultatif)
     private int volume = 80;                   // 0 à 100 %
-    private boolean[] sonPrieres = {true, true, true, true, true};
+    private boolean[] sonPrieres = {false, false, false, false, false};
     // ----- Calcul automatique des horaires -----
     private boolean calculAuto = true;
     /** Horaires pris sur Internet (API Aladhan) quand la connexion marche, sinon calculés. */
@@ -80,6 +80,11 @@ public class OptionsTawkit {
         }
         o.heureJoumoua = heure(m.get("joumoua.heure"));
         o.afficherChourouk = bool(m, "chourouk.afficher", o.afficherChourouk);
+        try {
+            o.modePriere = ModePriere.valueOf(m.getOrDefault("priere.mode", o.modePriere.name()));
+        } catch (IllegalArgumentException ignored) {
+            // valeur inconnue : on garde le mode par défaut
+        }
         o.horlogeEcranNoir = bool(m, "priere.horlogeEcranNoir", o.horlogeEcranNoir);
         o.dureeAdhkar = entier(m, "adhkar.duree", o.dureeAdhkar, 1, 30);
         o.sonActif = bool(m, "son.actif", o.sonActif);
@@ -87,7 +92,7 @@ public class OptionsTawkit {
         o.fichierSonFajr = m.getOrDefault("son.fichierFajr", "");
         o.volume = entier(m, "son.volume", o.volume, 0, 100);
         for (int i = 0; i < 5; i++) {
-            o.sonPrieres[i] = bool(m, "son." + CLES_PRIERES[i], true);
+            o.sonPrieres[i] = bool(m, "son." + CLES_PRIERES[i], false);
         }
         o.calculAuto = bool(m, "calcul.auto", o.calculAuto);
         o.horairesInternet = bool(m, "calcul.internet", o.horairesInternet);
