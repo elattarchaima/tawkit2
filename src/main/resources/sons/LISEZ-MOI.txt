@@ -1,0 +1,10 @@
+Adhan fourni avec l'application
+================================
+
+adhan.mp3         -> adhan joué par défaut à l'heure de chaque prière (déjà présent)
+adhan-fajr.mp3    -> adhan joué par défaut au Fajr, avec « الصلاة خير من النوم » (déjà présent)
+
+Pour changer l'adhan par défaut : remplacez adhan.mp3 par un autre fichier MP3
+(même nom), puis relancez : mvn clean compile exec:java
+
+Un fichier choisi dans « Son de l'adhan » (panneau d'administration) passe avant celui-ci.

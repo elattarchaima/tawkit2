@@ -1,0 +1,55 @@
+@startuml deploiement_tawkit_desktop
+title Diagramme de déploiement — Tawkit Desktop (v0.1.0)
+
+skinparam nodeStyle rectangle
+skinparam componentStyle uml2
+
+actor "Administrateur\n(Imam / Comité)" as Admin
+actor "Fidèles\n(Salle de prière)" as Fideles
+
+node "Poste de la mosquée (PC Desktop : Windows / Linux)" as PC {
+    node "Environnement d'exécution Java 21 (JRE/JDK 21)" as JVM {
+        artifact "tawkit-desktop-0.1.0\n(interface Swing)" as AppArtifact {
+            component "Couche Présentation\n(DisplayFrame, Theme,\nNavigation, pages Swing)" as ViewCtrl
+            component "Couche Métier & Sécurité\n(DatabaseAuthService, PrayerService,\nPasswordHasher, HijriDateHelper)" as Service
+            component "Couche Accès aux Données\n(DatabaseConnection, AdminDAO,\nPrayerDAO, MosqueDAO,\nMessageDAO, SettingsDAO)" as DAO
+        }
+
+        artifact "Dépendances Maven" as Deps {
+            component "Java SE : Swing / Java2D\n(inclus dans le JDK)" as JFX
+            component "SQLite JDBC (xerial)" as JDBC
+        }
+    }
+
+    database "tawkit.db\n(SQLite local)" as SQLiteDB {
+        folder "Tables" {
+            [mosque]
+            [prayer_schedule]
+            [admin]
+            [message]
+            [display_settings]
+            [app_settings]
+        }
+    }
+
+    folder "Stockage local utilisateur\n(~/.tawkit/images/)" as ImgStore {
+        file "Image de fond\n(PNG / JPG <= 5 Mo)" as BgImg
+    }
+}
+
+node "Écran / Téléviseur de la mosquée" as TV {
+    component "Affichage plein écran\n(16:9 HDMI / DisplayPort)" as FullscreenUI
+}
+
+Admin --> ViewCtrl : Clavier / Souris\n(Ctrl+Alt+A -> Connexion / Admin)
+Fideles <-- FullscreenUI : Lecture continue\n(horaires, compte à rebours, messages)
+
+ViewCtrl --> JFX
+ViewCtrl --> Service
+Service --> DAO
+DAO --> JDBC
+JDBC --> SQLiteDB : JDBC (jdbc:sqlite:tawkit.db)
+ViewCtrl --> BgImg : Lecture image de fond
+ViewCtrl --> ImgStore : Copie image importée
+PC -- TV : HDMI / DisplayPort
+@enduml
