@@ -590,15 +590,6 @@ public class DisplayController {
         if (com.tawkit.service.HorairesAutomatiques.garantir(31) > 0) {
             ((CachedPrayerDAO) prayerDAO).vider();
         }
-        // Une fois par jour : position de l'ordinateur (si l'option est cochée), pour le bon lieu de calcul
-        if (options.isLocalisationAuto()) {
-            com.tawkit.service.Localisation.detecterEnArrierePlan(r -> {
-                if (r.trouvee()) {
-                    ((CachedPrayerDAO) prayerDAO).vider();
-                    refresh();
-                }
-            });
-        }
         // Une fois par jour : les horaires de l'API (si Internet marche) remplacent ceux calculés
         com.tawkit.service.HorairesInternet.actualiserEnArrierePlan(31, n -> {
             if (n > 0) {

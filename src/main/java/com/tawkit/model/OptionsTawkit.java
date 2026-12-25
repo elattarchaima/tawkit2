@@ -58,8 +58,6 @@ public class OptionsTawkit {
     private boolean calculAuto = true;
     /** Horaires pris sur Internet (API Aladhan) quand la connexion marche, sinon calculés. */
     private boolean horairesInternet = true;
-    /** Position de l'ordinateur détectée automatiquement (par Internet) au démarrage et chaque jour. */
-    private boolean localisationAuto = true;
     private String calculVille = "";           // vide : la ville de la mosquée
     private String latitude = "";              // vide : coordonnées de la ville
     private String longitude = "";
@@ -94,7 +92,6 @@ public class OptionsTawkit {
         }
         o.calculAuto = bool(m, "calcul.auto", o.calculAuto);
         o.horairesInternet = bool(m, "calcul.internet", o.horairesInternet);
-        o.localisationAuto = bool(m, "localisation.auto", o.localisationAuto);
         o.calculVille = m.getOrDefault("calcul.ville", "");
         o.latitude = m.getOrDefault("calcul.latitude", "");
         o.longitude = m.getOrDefault("calcul.longitude", "");
@@ -133,7 +130,6 @@ public class OptionsTawkit {
         }
         m.put("calcul.auto", String.valueOf(calculAuto));
         m.put("calcul.internet", String.valueOf(horairesInternet));
-        m.put("localisation.auto", String.valueOf(localisationAuto));
         m.put("calcul.ville", calculVille == null ? "" : calculVille);
         m.put("calcul.latitude", latitude == null ? "" : latitude);
         m.put("calcul.longitude", longitude == null ? "" : longitude);
@@ -230,8 +226,6 @@ public class OptionsTawkit {
     public void setCalculAuto(boolean v) { calculAuto = v; }
     public boolean isHorairesInternet() { return horairesInternet; }
     public void setHorairesInternet(boolean v) { horairesInternet = v; }
-    public boolean isLocalisationAuto() { return localisationAuto; }
-    public void setLocalisationAuto(boolean v) { localisationAuto = v; }
     public String getCalculVille() { return calculVille; }
     public void setCalculVille(String v) { calculVille = v == null ? "" : v.trim(); }
     public String getLatitude() { return latitude; }

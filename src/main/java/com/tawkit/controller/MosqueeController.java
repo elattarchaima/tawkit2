@@ -105,7 +105,6 @@ public class MosqueeController extends OutilsPage.Colonne {
         o.setCalculVille(v.nom());
         o.setLatitude("");
         o.setLongitude("");
-        o.setLocalisationAuto(false);   // ville choisie à la main : la détection automatique ne la remplace plus
         optionsDAO.enregistrer(o.versMap());
         HorairesAutomatiques.recalculer(62);
         // Puis les horaires de l'API pour la nouvelle ville, si Internet marche

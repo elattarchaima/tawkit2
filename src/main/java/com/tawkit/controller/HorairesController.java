@@ -55,9 +55,6 @@ public class HorairesController extends OutilsPage.Colonne {
     // ----- Calcul automatique -----
     private final JCheckBox autoCheck = OutilsPage.caseACocher(I18n.t("hc.actif"));
     private final JCheckBox internetCheck = OutilsPage.caseACocher(I18n.t("hc.internet"));
-    // Détection de la position
-    private final JCheckBox localisationCheck = OutilsPage.caseACocher(I18n.t("loc.auto"));
-    private final JTextArea localisationMessage = OutilsPage.message();
     private final JComboBox<Object> villeCombo = new JComboBox<>();
     private final OutilsPage.Champ latitudeField = new OutilsPage.Champ("34.0209", 8);
     private final OutilsPage.Champ longitudeField = new OutilsPage.Champ("-6.8416", 8);
@@ -248,8 +245,6 @@ public class HorairesController extends OutilsPage.Colonne {
         OptionsTawkit o = OptionsTawkit.depuis(optionsDAO.lireTout());
         autoCheck.setName("autoCheck");
         internetCheck.setName("internetCheck");
-        localisationCheck.setName("localisationCheck");
-        localisationMessage.setName("localisationMessage");
         calculMessage.setName("calculMessage");
         villeCombo.setName("villeCombo");
         latitudeField.setName("latitudeField");
@@ -258,7 +253,6 @@ public class HorairesController extends OutilsPage.Colonne {
         villeCombo.setMaximumRowCount(16);
         autoCheck.setSelected(o.isCalculAuto());
         internetCheck.setSelected(o.isHorairesInternet());
-        localisationCheck.setSelected(o.isLocalisationAuto());
         // Ville : celle choisie, sinon la ville de la mosquée (si elle est dans la liste)
         com.tawkit.model.Mosque mosquee = new MosqueDAO().find();
         Villes.Ville ville = Villes.chercher(!o.getCalculVille().isBlank() ? o.getCalculVille()
@@ -285,12 +279,6 @@ public class HorairesController extends OutilsPage.Colonne {
         ajouter(OutilsPage.titre(I18n.t("hc.titre")));
         ajouter(autoCheck);
         ajouter(internetCheck);
-        // Position : case « automatique » + bouton pour détecter tout de suite
-        JButton detecter = OutilsPage.bouton(I18n.t("loc.detecter"), e -> onDetecterPosition());
-        detecter.setName("btnDetecterPosition");
-        ajouter(localisationCheck);
-        ajouter(OutilsPage.ligne(detecter));
-        ajouter(localisationMessage);
         ajouter(OutilsPage.ligne(etiquette("hc.ville"), villeCombo));
         ajouter(OutilsPage.ligne(etiquette("hc.latitude"), latitudeField,
                 OutilsPage.texte(I18n.t("hc.longitude")), longitudeField));
@@ -300,45 +288,6 @@ public class HorairesController extends OutilsPage.Colonne {
         ajouter(calculMessage);
         ajouter(OutilsPage.separateur());
         construireAjoutVille();
-    }
-
-    /**
-     * Bouton « Détecter ma position » : Windows est prioritaire, l'IP sert d'estimation,
-     * puis l'utilisateur confirme la ville marocaine avant toute modification.
-     */
-    private void onDetecterPosition() {
-        OutilsPage.succes(localisationMessage, I18n.t("loc.enCours"));
-        com.tawkit.service.Localisation.detecterEnArrierePlan(r -> {
-            if (!r.trouvee()) {
-                OutilsPage.erreur(localisationMessage, I18n.t("loc.introuvable"));
-                return;
-            }
-            String ville = r.villeRetenue();
-            String question = I18n.t("loc.confirmer", ville);
-            if (r.position().estimationIp()) {
-                question += "\n" + I18n.t("loc.estimation");
-            }
-            if (!OutilsPage.confirmer(this, question)) {
-                OutilsPage.succes(localisationMessage, I18n.t("loc.annulee", ville));
-                return;
-            }
-            String appliquee = com.tawkit.service.Localisation.appliquer(r.position());
-            if (appliquee.isBlank()) {
-                OutilsPage.erreur(localisationMessage, I18n.t("loc.introuvable"));
-                return;
-            }
-            String texte = I18n.t("loc.ok", ville,
-                    String.format(java.util.Locale.ROOT, "%.4f", r.position().latitude()),
-                    String.format(java.util.Locale.ROOT, "%.4f", r.position().longitude()));
-            if (r.fuseauDifferent()) {
-                texte += "\n" + I18n.t("loc.fuseau", r.position().fuseau());   // l'heure de l'ordinateur ne correspond pas
-            }
-            OutilsPage.succes(localisationMessage, texte);
-            afficherLieuEnregistre();                 // la ville et les coordonnées affichées suivent
-            moisAffiche = YearMonth.now();
-            afficherMois();
-            Navigation.rafraichirDisplay();
-        });
     }
 
     /** Affiche dans la page la ville (ou les coordonnées) enregistrée comme lieu de calcul. */
@@ -443,7 +392,6 @@ public class HorairesController extends OutilsPage.Colonne {
         OptionsTawkit o = OptionsTawkit.depuis(optionsDAO.lireTout());
         o.setCalculAuto(autoCheck.isSelected());
         o.setHorairesInternet(internetCheck.isSelected());
-        o.setLocalisationAuto(localisationCheck.isSelected());
         Object choix = villeCombo.getSelectedItem();
         if (choix instanceof Villes.Ville v) {
             o.setCalculVille(v.nom());
